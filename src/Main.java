@@ -10,6 +10,31 @@ public class Main {
     public static final Map<Integer, Integer> sizeToFreq = new HashMap<>();
 
     public static void main(String[] args) {
+        Thread counterThread = new Thread(() -> {
+            while (!Thread.interrupted()) {
+                synchronized (sizeToFreq) {
+                    try {
+                        sizeToFreq.wait();
+                        int maxNum = 0;
+                        int maxFreq = 0;
+
+                        for (Map.Entry<Integer, Integer> entry : sizeToFreq.entrySet()) {
+                            if (entry.getValue() > maxNum) {
+                                maxNum = entry.getValue();
+                                maxFreq = entry.getKey();
+                            }
+                        }
+
+                        System.out.println("Лидер среди частот: " + maxFreq);
+                    } catch (InterruptedException e) {
+                        System.out.println("Подсчет окончен");
+                        return;
+                    }
+                }
+            }
+        });
+        counterThread.start();
+
         ExecutorService threadPool = Executors.newFixedThreadPool(threadsNum);
         for (int i = 0; i < threadsNum; i++) {
             threadPool.submit(() -> {
@@ -18,10 +43,13 @@ public class Main {
                 synchronized (sizeToFreq) {
                     int freq = sizeToFreq.getOrDefault(rightAmount, 0);
                     sizeToFreq.put(rightAmount, ++freq);
+                    sizeToFreq.notify();
                 }
             });
         }
+
         threadPool.shutdown();
+        counterThread.interrupt();
 
         Map<Integer, Integer> sortedFreq = sizeToFreq.entrySet()
                         .stream()
